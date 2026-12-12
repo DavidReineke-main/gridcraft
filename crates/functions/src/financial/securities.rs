@@ -1,5 +1,5 @@
 use super::day_count::{
-    basis_arg, coup_daybs, coup_days, coup_daysnc, coupons, date, day_count, freq_arg, shift_months, year_frac, year_length, ymd,
+    basis_arg, coup_daybs, coup_days, coup_daysnc, coupons, date, date_in, day_count, freq_arg, shift_months, year_frac, year_length, ymd,
 };
 use super::{Arg, CellError, Ctx, DateSystem, R, Value, days_in_month, has, num, num_val, opt_bool};
 
@@ -86,12 +86,12 @@ pub(super) fn accrintm(a: &[Arg], c: &mut dyn Ctx) -> R<Value> {
 
 /// settlement, maturity, value, value, [basis] for discount securities. The basis is checked
 /// first, and an omitted required argument (`DISC(,m,…)`) is `#N/A` rather than zero, as in Excel.
-fn disc_args(a: &[Arg]) -> R<(f64, f64, f64, f64, u32)> {
+fn disc_args(a: &[Arg], sys: DateSystem) -> R<(f64, f64, f64, f64, u32)> {
     let b = basis_arg(a, 4)?;
     if (0..4).any(|i| !has(a, i)) {
         return Err(CellError::NA);
     }
-    let (s, m, x, y) = (date(a, 0)?, date(a, 1)?, num(a, 2)?, num(a, 3)?);
+    let (s, m, x, y) = (date_in(a, 0, sys)?, date_in(a, 1, sys)?, num(a, 2)?, num(a, 3)?);
     if s >= m || x <= 0.0 || y <= 0.0 {
         return Err(CellError::Num);
     }
@@ -99,27 +99,27 @@ fn disc_args(a: &[Arg]) -> R<(f64, f64, f64, f64, u32)> {
 }
 
 pub(super) fn disc(a: &[Arg], c: &mut dyn Ctx) -> R<Value> {
-    let (s, m, pr, red, b) = disc_args(a)?;
+    let (s, m, pr, red, b) = disc_args(a, c.date_system())?;
     num_val((1.0 - pr / red) / year_frac(c.date_system(), s, m, b)?)
 }
 
 pub(super) fn pricedisc(a: &[Arg], c: &mut dyn Ctx) -> R<Value> {
-    let (s, m, d, red, b) = disc_args(a)?;
+    let (s, m, d, red, b) = disc_args(a, c.date_system())?;
     num_val(red - d * red * year_frac(c.date_system(), s, m, b)?)
 }
 
 pub(super) fn yielddisc(a: &[Arg], c: &mut dyn Ctx) -> R<Value> {
-    let (s, m, pr, red, b) = disc_args(a)?;
+    let (s, m, pr, red, b) = disc_args(a, c.date_system())?;
     num_val((red / pr - 1.0) / year_frac(c.date_system(), s, m, b)?)
 }
 
 pub(super) fn intrate(a: &[Arg], c: &mut dyn Ctx) -> R<Value> {
-    let (s, m, inv, red, b) = disc_args(a)?;
+    let (s, m, inv, red, b) = disc_args(a, c.date_system())?;
     num_val((red - inv) / inv / year_frac(c.date_system(), s, m, b)?)
 }
 
 pub(super) fn received(a: &[Arg], c: &mut dyn Ctx) -> R<Value> {
-    let (s, m, inv, d, b) = disc_args(a)?;
+    let (s, m, inv, d, b) = disc_args(a, c.date_system())?;
     let sys = c.date_system();
     // Multiply before dividing: 1 - d * (days / year) can round a zero or negative
     // denominator up to a tiny positive one (#4085). Rounding is monotonic, so a
