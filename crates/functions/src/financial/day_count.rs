@@ -80,46 +80,31 @@ pub(super) fn day_count(sys: DateSystem, s1: f64, s2: f64, basis: u32) -> R<f64>
 /// Year fraction between two dates under a basis (YEARFRAC semantics).
 pub(super) fn year_frac(sys: DateSystem, s1: f64, s2: f64, basis: u32) -> R<f64> {
     let (s1, s2) = if s1 <= s2 { (s1, s2) } else { (s2, s1) };
+    Ok(day_count(sys, s1, s2, basis)? / year_length(sys, s1, s2, basis)?)
+}
+
+/// The year length `year_frac` divides by, for `s1 <= s2`.
+pub(super) fn year_length(sys: DateSystem, s1: f64, s2: f64, basis: u32) -> R<f64> {
     match basis {
-        0 => Ok(days360(sys, s1, s2, true)? / 360.0),
-        2 => Ok((s2 - s1) / 360.0),
-        3 => Ok((s2 - s1) / 365.0),
-        4 => Ok(days360(sys, s1, s2, false)? / 360.0),
+        0 | 2 | 4 => Ok(360.0),
+        3 => Ok(365.0),
         _ => {
             let (y1, m1, d1) = ymd(sys, s1)?;
             let (y2, m2, d2) = ymd(sys, s2)?;
-            let days = s2 - s1;
             if y1 == y2 {
-                return Ok(days / if is_leap(y1) { 366.0 } else { 365.0 });
+                return Ok(if is_leap(y1) { 366.0 } else { 365.0 });
             }
             let within_year = y2 == y1 + 1 && (m2 < m1 || (m2 == m1 && d2 <= d1));
             if within_year {
                 let feb29_1 = is_leap(y1) && (m1 < 2 || (m1 == 2 && d1 <= 29));
                 let feb29_2 = is_leap(y2) && (m2 > 2 || (m2 == 2 && d2 == 29));
-                let denom = if feb29_1 || feb29_2 { 366.0 } else { 365.0 };
-                return Ok(days / denom);
+                return Ok(if feb29_1 || feb29_2 { 366.0 } else { 365.0 });
             }
             // Real calendar-year lengths: 1900-system serials would count the fictitious 29 February 1900 (#4098).
             let year_days: f64 = (y1..=y2).map(|y| if is_leap(y) { 366.0 } else { 365.0 }).sum();
-            let avg = year_days / (y2 - y1 + 1) as f64;
-            Ok(days / avg)
+            Ok(year_days / (y2 - y1 + 1) as f64)
         }
     }
-}
-
-/// Days in a year for discount securities.
-pub(super) fn year_basis(sys: DateSystem, basis: u32, s: f64) -> R<f64> {
-    Ok(match basis {
-        0 | 2 | 4 => 360.0,
-        3 => 365.0,
-        _ => {
-            if is_leap(ymd(sys, s)?.0) {
-                366.0
-            } else {
-                365.0
-            }
-        }
-    })
 }
 
 /// Date `months` months before/after an anchor date, keeping end-of-month alignment.
