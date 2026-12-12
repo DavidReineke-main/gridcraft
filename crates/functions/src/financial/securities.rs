@@ -166,7 +166,7 @@ pub(super) fn tbilleq(a: &[Arg], c: &mut dyn Ctx) -> R<Value> {
     if dsm <= 182.0 && d * dsm == 360.0 {
         return num_val(0.0);
     }
-    // A discount that leaves a negative price has no equivalent yield, on either branch.
+    // A discount that leaves no positive price has no equivalent yield, on either branch.
     let price = 100.0 * (1.0 - d * dsm / 360.0);
     if price <= 0.0 {
         return Err(CellError::Num);
